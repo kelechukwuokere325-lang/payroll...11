@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import EmployeeManager from './components/EmployeeManager';
@@ -176,18 +177,21 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className={`flex h-screen bg-slate-50 dark:bg-slate-900 transition-colors duration-200`}>
-      <Sidebar 
-        currentView={currentView} 
-        setCurrentView={setCurrentView} 
-        isDarkMode={darkMode} 
-        toggleDarkMode={toggleDarkMode} 
-        openIssueCount={payrollIssues.filter(i => i.status === 'Open').length}
-      />
-      <main className="flex-1 ml-64 h-full overflow-hidden">
-        {renderContent()}
-      </main>
-    </div>
+    <>
+      <div className={`flex h-screen bg-slate-50 dark:bg-slate-900 transition-colors duration-200`}>
+        <Sidebar 
+          currentView={currentView} 
+          setCurrentView={setCurrentView} 
+          isDarkMode={darkMode} 
+          toggleDarkMode={toggleDarkMode} 
+          openIssueCount={payrollIssues.filter(i => i.status === 'Open').length}
+        />
+        <main className="flex-1 ml-64 h-full overflow-hidden">
+          {renderContent()}
+        </main>
+      </div>
+      <Analytics />
+    </>
   );
 };
 
