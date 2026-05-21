@@ -77,8 +77,16 @@ export const generatePayslipPDF = (entry: any, employee: any | null, month: stri
   
   doc.setFontSize(10);
   doc.setTextColor(100);
-  doc.text("PayPulse Nigeria Ltd.", 105, 28, { align: "center" });
-  doc.text(`Pay Period: ${month}`, 105, 34, { align: "center" });
+  doc.text("PayNexus by Nexa Industries Nigeria Ltd.", 105, 28, { align: "center" });
+  // Format month from '2026-05' to '2026 May'
+  let formattedMonth = month;
+  if (/^\d{4}-\d{2}$/.test(month)) {
+    const [year, monthNum] = month.split('-');
+    const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    formattedMonth = `${year} ${monthNames[parseInt(monthNum, 10) - 1]}`;
+  }
+
+  doc.text(`Pay Period: ${formattedMonth}`, 105, 34, { align: "center" });
 
   // Info Section
   doc.setTextColor(0);
@@ -123,15 +131,22 @@ export const generatePayslipPDF = (entry: any, employee: any | null, month: stri
   });
 
   // Deductions Table
+  const deductionsBody = [
+    ['Tax (PAYE)', entry.taxPAYE.toLocaleString(undefined, {minimumFractionDigits: 2})],
+    ['Pension (Employee)', entry.pensionEmployee.toLocaleString(undefined, {minimumFractionDigits: 2})],
+    ['Loan Repayment', entry.loanDeduction.toLocaleString(undefined, {minimumFractionDigits: 2})],
+  ];
+  
+  if (entry.earlyWageDeduction > 0) {
+    deductionsBody.push(['Early Wage Access Deducted', entry.earlyWageDeduction.toLocaleString(undefined, {minimumFractionDigits: 2})]);
+  }
+  
+  deductionsBody.push([{content: 'Total Deductions', styles: {fontStyle: 'bold'}} as any, {content: entry.totalDeductions.toLocaleString(undefined, {minimumFractionDigits: 2}), styles: {fontStyle: 'bold', textColor: [220, 38, 38]}} as any]);
+
   autoTable(doc, {
     startY: (doc as any).lastAutoTable.finalY + 10,
     head: [['Deductions', 'Amount (NGN)']],
-    body: [
-        ['Tax (PAYE)', entry.taxPAYE.toLocaleString(undefined, {minimumFractionDigits: 2})],
-        ['Pension (Employee)', entry.pensionEmployee.toLocaleString(undefined, {minimumFractionDigits: 2})],
-        ['Loan Repayment', entry.loanDeduction.toLocaleString(undefined, {minimumFractionDigits: 2})],
-        [{content: 'Total Deductions', styles: {fontStyle: 'bold'}}, {content: entry.totalDeductions.toLocaleString(undefined, {minimumFractionDigits: 2}), styles: {fontStyle: 'bold', textColor: [220, 38, 38]}}]
-    ],
+    body: deductionsBody,
     theme: 'grid',
     headStyles: { fillColor: [185, 28, 28], textColor: 255 },
     styles: { fontSize: 9, cellPadding: 2 },

@@ -1,15 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Employee, PayrollRun, PayrollIssue } from '../types';
-import { Download, AlertCircle, CheckCircle, Wallet, Calendar, ChevronRight, X, Lock, LogIn, LogOut, ScanFace, Camera, Loader2, UserCheck, HelpCircle, Send } from 'lucide-react';
+import { Download, AlertCircle, CheckCircle, Wallet, Calendar, ChevronRight, X, Lock, LogIn, LogOut, ScanFace, Camera, Loader2, UserCheck, HelpCircle, Send, Coins, ArrowRight, Clock, Eye, EyeOff } from 'lucide-react';
+import { ServiceLocator } from './ServiceLocator';
+import { AIPayrollAssistant } from './AIPayrollAssistant';
 import { generatePayslipPDF } from '../services/exportUtils';
+import { formatCurrency, calculatePayrollEntry, formatDate } from '../services/payrollUtils';
 
 interface EmployeePortalProps {
   employees: Employee[];
   payrollRuns: PayrollRun[];
   onRaiseIssue?: (issue: Omit<PayrollIssue, 'id' | 'status' | 'dateReported'>) => void;
+  onUpdateEmployee?: (employee: Employee) => void;
+  onExit?: () => void;
 }
 
-const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns, onRaiseIssue }) => {
+const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns, onRaiseIssue, onUpdateEmployee, onExit }) => {
   const [currentUser, setCurrentUser] = useState<Employee | null>(null);
   const [emailInput, setEmailInput] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -26,6 +31,16 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
   const [showIssueModal, setShowIssueModal] = useState(false);
   const [issueType, setIssueType] = useState('Incorrect Salary Amount');
   const [issueText, setIssueText] = useState('');
+
+  // EWA State
+  const [showEWAModal, setShowEWAModal] = useState(false);
+  const [ewaAmount, setEwaAmount] = useState<number | ''>('');
+  
+  // Service Locator State
+  const [showServiceLocator, setShowServiceLocator] = useState(false);
+  
+  // Balance Visibility State
+  const [showBalances, setShowBalances] = useState(true);
 
   // Fix: Attach stream to video element whenever step becomes 'face' and stream is available
   useEffect(() => {
@@ -119,7 +134,15 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
 
   if (!currentUser) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-6">
+      <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-6 relative">
+        {onExit && (
+          <button 
+            onClick={onExit}
+            className="absolute top-6 left-6 flex items-center gap-2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition"
+          >
+            <ChevronRight size={20} className="rotate-180" /> Back to Home
+          </button>
+        )}
         <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-8 border border-slate-100 dark:border-slate-700">
           
           {loginStep === 'email' ? (
@@ -139,7 +162,7 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
                         type="email" 
                         required
                         className="w-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:outline-none transition"
-                        placeholder="name@company.com"
+                        placeholder="name@nexa.com"
                         value={emailInput}
                         onChange={(e) => setEmailInput(e.target.value)}
                     />
@@ -221,14 +244,14 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
           <div className="mt-8 text-center border-t border-slate-100 dark:border-slate-700 pt-4">
              <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-col gap-2">
                <div className="flex items-center justify-center gap-1 font-semibold">
-                  <Lock size={12} /> Protected by PayPulse Security
+                  <Lock size={12} /> Protected by PayNexus <span className="italic text-indigo-400">by Nexa Industries</span> Security
                </div>
                <div className="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-lg text-left">
                   <p className="font-bold mb-1 flex items-center gap-1"><HelpCircle size={10}/> Login Help:</p>
                   <ul className="list-disc list-inside space-y-1">
-                      <li>Use your company email (e.g. <em>tola.a@company.com</em>)</li>
-                      <li>For generated staff, use: <em>firstname.lastname[ID]@company.com</em></li>
-                      <li>Example: <strong>musa.bello15@company.com</strong></li>
+                      <li>Use your company email (e.g. <em>tola@nexa.com</em>)</li>
+                      <li>For generated staff, use: <em>firstname@nexa.com</em></li>
+                      <li>Example: <strong>musa@nexa.com</strong></li>
                   </ul>
                </div>
              </div>
@@ -253,6 +276,51 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
      generatePayslipPDF(item.entry, currentUser, item.month);
   };
 
+  // --- Early Wage Access Logic ---
+  const expectedPayroll = currentUser ? calculatePayrollEntry({...currentUser, earlyWageWithdrawn: 0}) : null;
+  const expectedNetPay = expectedPayroll ? expectedPayroll.netPay : 0;
+  const currentWithdrawn = currentUser?.earlyWageWithdrawn || 0;
+  const maxWithdrawal = expectedNetPay * 0.5;
+  const remainingBalance = Math.max(0, maxWithdrawal - currentWithdrawn);
+  const finalPayable = expectedNetPay - currentWithdrawn;
+
+  const handleEWAWithdrawal = () => {
+    if (!ewaAmount || isNaN(Number(ewaAmount))) return;
+    const amount = Number(ewaAmount);
+    
+    if (amount <= 0) {
+      alert("Amount must be greater than zero.");
+      return;
+    }
+    if (amount > remainingBalance) {
+      alert(`You can only withdraw up to ₦${formatCurrency(remainingBalance)}`);
+      return;
+    }
+
+    if (currentUser && onUpdateEmployee) {
+      const newRequest = {
+        id: Math.random().toString(36).substring(2, 9),
+        amount,
+        date: new Date().toISOString(),
+        status: 'Pending' as const
+      };
+      
+      const updatedUser = {
+        ...currentUser,
+        ewaRequests: [...(currentUser.ewaRequests || []), newRequest]
+      };
+      
+      onUpdateEmployee(updatedUser);
+      setCurrentUser(updatedUser);
+      setShowEWAModal(false);
+      setEwaAmount('');
+      alert(`Withdrawal request for ₦${formatCurrency(amount)} submitted to HR for approval.`);
+    } else {
+       alert("System error or demo restriction. Cannot process withdrawal.");
+    }
+  };
+
+
   const handleRaiseIssue = () => {
     if (onRaiseIssue && currentUser && issueText.trim()) {
         onRaiseIssue({
@@ -270,8 +338,47 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
     }
   };
 
+  const handleCheckIn = () => {
+    if (!currentUser || !onUpdateEmployee) return;
+    const today = new Date().toISOString().split('T')[0];
+    const now = new Date().toISOString();
+    
+    const records = currentUser.attendanceRecords || [];
+    const updatedUser = {
+      ...currentUser,
+      attendanceRecords: [...records, { date: today, checkIn: now }]
+    };
+    onUpdateEmployee(updatedUser);
+    setCurrentUser(updatedUser);
+    alert("Checked in successfully!");
+  };
+
+  const handleCheckOut = () => {
+    if (!currentUser || !onUpdateEmployee) return;
+    const today = new Date().toISOString().split('T')[0];
+    const now = new Date().toISOString();
+    
+    const records = currentUser.attendanceRecords || [];
+    const todayRecordIndex = records.findIndex(r => r.date === today && !r.checkOut);
+    
+    if (todayRecordIndex >= 0) {
+      const updatedRecords = [...records];
+      updatedRecords[todayRecordIndex].checkOut = now;
+      const updatedUser = { ...currentUser, attendanceRecords: updatedRecords };
+      onUpdateEmployee(updatedUser);
+      setCurrentUser(updatedUser);
+      alert("Checked out successfully!");
+    } else {
+      alert("No active check-in found for today.");
+    }
+  };
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const todayRecords = currentUser?.attendanceRecords?.filter(r => r.date === todayStr) || [];
+  const todayAttendance = todayRecords[todayRecords.length - 1];
+
   return (
-    <div className="p-6 h-screen overflow-y-auto bg-slate-50/50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+    <div className="p-6 h-full overflow-y-auto bg-slate-50/50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
       <div className="flex justify-between items-end mb-8">
         <div>
            <h2 className="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
@@ -311,46 +418,78 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
                   <span className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-xs font-bold px-2 py-1 rounded uppercase tracking-wide">
                     Latest Payment
                   </span>
-                  <span className="text-slate-400 text-sm font-medium">
-                    {latestPay ? latestPay.month : 'No Data'}
-                  </span>
+                  <div className="flex items-center gap-4">
+                    <button 
+                      onClick={() => setShowBalances(!showBalances)}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                      title={showBalances ? "Hide balances" : "Show balances"}
+                    >
+                      {showBalances ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                    <span className="text-slate-400 text-sm font-medium">
+                      {latestPay ? latestPay.month : 'No Data'}
+                    </span>
+                  </div>
                 </div>
                 <div className="mb-1 text-slate-500 dark:text-slate-400 text-sm">Net Pay</div>
                 <div className="text-4xl font-bold text-slate-900 dark:text-white">
-                  ₦{latestPay ? latestPay.entry.netPay.toLocaleString() : '0.00'}
+                  {showBalances ? `₦${latestPay ? formatCurrency(latestPay.entry.netPay) : '0.00'}` : '****'}
                 </div>
               </div>
 
-              <div className="p-6 grid grid-cols-2 gap-y-4 gap-x-8">
+              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8">
                  <div>
                     <div className="text-xs text-slate-400 dark:text-slate-500 uppercase font-semibold mb-1">Earnings</div>
                     <div className="flex justify-between text-sm mb-1">
                       <span className="text-slate-600 dark:text-slate-400">Basic</span>
-                      <span className="font-medium dark:text-slate-200">₦{latestPay?.entry.basic.toLocaleString() || '0'}</span>
+                      <span className="font-medium dark:text-slate-200">₦{latestPay ? formatCurrency(latestPay.entry.basic) : '0'}</span>
                     </div>
                     <div className="flex justify-between text-sm mb-1">
                       <span className="text-slate-600 dark:text-slate-400">Housing</span>
-                      <span className="font-medium dark:text-slate-200">₦{latestPay?.entry.housing.toLocaleString() || '0'}</span>
+                      <span className="font-medium dark:text-slate-200">₦{latestPay ? formatCurrency(latestPay.entry.housing) : '0'}</span>
                     </div>
                      <div className="flex justify-between text-sm">
                       <span className="text-slate-600 dark:text-slate-400">Transport</span>
-                      <span className="font-medium dark:text-slate-200">₦{latestPay?.entry.transport.toLocaleString() || '0'}</span>
+                      <span className="font-medium dark:text-slate-200">₦{latestPay ? formatCurrency(latestPay.entry.transport) : '0'}</span>
                     </div>
                  </div>
                  <div>
                     <div className="text-xs text-slate-400 dark:text-slate-500 uppercase font-semibold mb-1">Deductions</div>
                     <div className="flex justify-between text-sm mb-1">
                       <span className="text-slate-600 dark:text-slate-400">Tax (PAYE)</span>
-                      <span className="font-medium text-red-600 dark:text-red-400">-₦{latestPay?.entry.taxPAYE.toLocaleString() || '0'}</span>
+                      <span className="font-medium text-red-600 dark:text-red-400">-₦{latestPay ? formatCurrency(latestPay.entry.taxPAYE) : '0'}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-600 dark:text-slate-400">Pension</span>
-                      <span className="font-medium text-red-600 dark:text-red-400">-₦{latestPay?.entry.pensionEmployee.toLocaleString() || '0'}</span>
+                      <span className="font-medium text-red-600 dark:text-red-400">-₦{latestPay ? formatCurrency(latestPay.entry.pensionEmployee) : '0'}</span>
+                    </div>
+                 </div>
+              </div>
+
+              {/* Tax Breakdown */}
+              <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                 <div className="text-xs text-slate-400 dark:text-slate-500 uppercase font-semibold mb-2">Tax Calculation Breakdown</div>
+                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs">Original Salary</p>
+                      <p className="font-medium text-slate-800 dark:text-slate-200">₦{latestPay ? formatCurrency(latestPay.entry.grossIncome) : '0'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs">Tax Percentage</p>
+                      <p className="font-medium text-slate-800 dark:text-slate-200">{latestPay?.entry.taxPercentage ? `${latestPay.entry.taxPercentage}%` : '5%'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs">Tax Deducted</p>
+                      <p className="font-medium text-red-600 dark:text-red-400">-₦{latestPay ? formatCurrency(latestPay.entry.taxPAYE) : '0'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs">Final Salary</p>
+                      <p className="font-medium text-emerald-600 dark:text-emerald-400">₦{latestPay ? formatCurrency(latestPay.entry.netPay) : '0'}</p>
                     </div>
                  </div>
               </div>
               
-              <div className="bg-slate-50 dark:bg-slate-900/50 p-4 flex justify-between items-center">
+              <div className="bg-slate-50 dark:bg-slate-900/50 p-4 flex justify-between items-center border-t border-slate-100 dark:border-slate-700">
                  <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
                    <CheckCircle size={14} className="text-green-500" />
                    Paid to Savings Account •••• 4521
@@ -359,7 +498,7 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
                     onClick={() => latestPay && downloadPayslip(latestPay)}
                     className="text-blue-600 dark:text-blue-400 text-sm font-bold flex items-center gap-1 hover:underline"
                  >
-                   <Download size={16} /> Download PDF
+                   <Download size={16} /> Download payslip
                  </button>
               </div>
            </div>
@@ -382,18 +521,20 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
                           </div>
                           <div>
                             <p className="font-medium text-slate-900 dark:text-white">{item.month}</p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">Processed on {new Date(item.dateCreated).toLocaleDateString()}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">Processed on {formatDate(item.dateCreated)}</p>
                           </div>
                        </div>
                        <div className="flex items-center gap-6">
                           <div className="text-right">
-                             <p className="font-bold text-slate-900 dark:text-white">₦{item.entry.netPay.toLocaleString()}</p>
+                             <p className="font-bold text-slate-900 dark:text-white">
+                                {showBalances ? `₦${formatCurrency(item.entry.netPay)}` : '****'}
+                             </p>
                              <p className="text-xs text-green-600 dark:text-green-400 font-medium">Paid</p>
                           </div>
                           <button 
                             onClick={() => downloadPayslip(item)}
                             className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                            title="Download PDF"
+                            title="Download payslip"
                           >
                             <Download size={20} />
                           </button>
@@ -437,6 +578,152 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
                    <span className="font-medium text-slate-900 dark:text-white">{currentUser.rsaNumber}</span>
                  </div>
               </div>
+           </div>
+
+           {/* Attendance Card */}
+           <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-2 mb-4">
+                 <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                   <Clock size={20} />
+                 </div>
+                 <div>
+                   <h3 className="font-bold text-slate-800 dark:text-white">Attendance</h3>
+                   <p className="text-xs text-slate-500 dark:text-slate-400">Check in and check out</p>
+                 </div>
+              </div>
+              
+              <div className="space-y-4">
+                 <div>
+                   <p className="text-sm text-slate-500 mb-1">Today's Status</p>
+                   {todayAttendance ? (
+                     <div className="flex justify-between items-center bg-slate-50 dark:bg-slate-700/50 p-3 rounded-lg">
+                       <div>
+                         <p className="text-sm font-medium text-slate-900 dark:text-white">
+                           In: {new Date(todayAttendance.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                         </p>
+                         {todayAttendance.checkOut && (
+                           <p className="text-sm font-medium text-slate-900 dark:text-white">
+                             Out: {new Date(todayAttendance.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                           </p>
+                         )}
+                       </div>
+                       <span className="px-2 py-1 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-xs font-medium rounded-full">
+                         {todayAttendance.checkOut ? 'Completed' : 'Checked In'}
+                       </span>
+                     </div>
+                   ) : (
+                     <p className="text-sm font-medium text-slate-900 dark:text-white">Not checked in yet.</p>
+                   )}
+                 </div>
+
+                 <div className="flex gap-2">
+                   {!todayAttendance || (todayAttendance && todayAttendance.checkOut) ? (
+                     <button 
+                       onClick={handleCheckIn}
+                       className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-bold transition text-sm"
+                     >
+                       Check In
+                     </button>
+                   ) : (
+                     <button 
+                       onClick={handleCheckOut}
+                       className="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2 rounded-lg font-bold transition text-sm"
+                     >
+                       Check Out
+                     </button>
+                   )}
+                 </div>
+              </div>
+           </div>
+
+           {/* Early Wage Access Card */}
+           <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-2 mb-4">
+                 <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                   <Coins size={20} />
+                 </div>
+                 <div>
+                   <h3 className="font-bold text-slate-800 dark:text-white">Early Wage Access</h3>
+                   <p className="text-xs text-slate-500 dark:text-slate-400">Withdraw up to 50% early</p>
+                 </div>
+              </div>
+              
+              <div className="space-y-4">
+                 <div>
+                   <div className="flex justify-between text-sm mb-1">
+                     <span className="text-slate-500 dark:text-slate-400">Expected Net Pay</span>
+                     <span className="font-medium text-slate-900 dark:text-white">
+                       {showBalances ? `₦${formatCurrency(expectedNetPay)}` : '****'}
+                     </span>
+                   </div>
+                   <div className="flex justify-between text-sm mb-1">
+                     <span className="text-slate-500 dark:text-slate-400">Amount Withdrawn</span>
+                     <span className="font-medium text-red-600 dark:text-red-400">
+                       {showBalances ? `-₦${formatCurrency(currentWithdrawn)}` : '****'}
+                     </span>
+                   </div>
+                   <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-700 flex justify-between">
+                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Final Salary (Payday)</span>
+                     <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                       {showBalances ? `₦${formatCurrency(finalPayable)}` : '****'}
+                     </span>
+                   </div>
+                 </div>
+
+                 <div className="bg-slate-50 dark:bg-slate-700/50 rounded-lg p-3">
+                   <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Withdrawable Balance</p>
+                   <p className="font-bold text-lg text-slate-900 dark:text-white">
+                     {showBalances ? `₦${formatCurrency(remainingBalance)}` : '****'}
+                   </p>
+                 </div>
+
+                 <button 
+                   onClick={() => setShowEWAModal(true)}
+                   disabled={remainingBalance <= 0}
+                   className="w-full bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900 disabled:opacity-50 disabled:cursor-not-allowed py-2.5 rounded-lg font-bold transition flex items-center justify-center gap-2 text-sm"
+                 >
+                   Withdraw Funds <ArrowRight size={16} />
+                 </button>
+
+                 {((currentUser?.ewaHistory && currentUser.ewaHistory.length > 0) || (currentUser?.ewaRequests && currentUser.ewaRequests.length > 0)) && (
+                   <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
+                     <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-wide">Recent Requests</h4>
+                     <div className="space-y-2 max-h-32 overflow-y-auto pr-1">
+                       {currentUser?.ewaRequests?.map((req) => (
+                         <div key={req.id} className="flex justify-between items-center text-sm p-2 bg-slate-50 dark:bg-slate-700/30 rounded">
+                           <div>
+                             <p className="font-medium text-slate-800 dark:text-slate-200">₦{formatCurrency(req.amount)}</p>
+                             <p className="text-xs text-slate-500 dark:text-slate-500">{new Date(req.date).toLocaleDateString()}</p>
+                           </div>
+                           <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${req.status === 'Approved' ? 'text-emerald-600 bg-emerald-100' : req.status === 'Rejected' ? 'text-red-600 bg-red-100' : 'text-amber-600 bg-amber-100'}`}>{req.status}</span>
+                         </div>
+                       )).reverse()}
+                       {currentUser?.ewaHistory?.map((entry, idx) => (
+                         <div key={`hist-${idx}`} className="flex justify-between items-center text-sm p-2 bg-slate-50 dark:bg-slate-700/30 rounded">
+                           <div>
+                             <p className="font-medium text-slate-800 dark:text-slate-200">₦{formatCurrency(entry.amount)}</p>
+                             <p className="text-xs text-slate-500 dark:text-slate-500">{new Date(entry.date).toLocaleDateString()}</p>
+                           </div>
+                           <span className="text-xs font-medium text-emerald-600 bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400 px-2 py-0.5 rounded-full">Approved</span>
+                         </div>
+                       )).reverse()}
+                     </div>
+                   </div>
+                 )}
+              </div>
+           </div>
+           
+           <div className="bg-indigo-600 dark:bg-indigo-700 rounded-xl p-6 text-white shadow-lg">
+              <h4 className="font-bold text-lg mb-2">Service Locator</h4>
+              <p className="text-indigo-100 text-sm mb-4">
+                Find nearby Banks, Tax Offices, and Hospitals to assist with your personal management.
+              </p>
+              <button 
+                onClick={() => setShowServiceLocator(true)}
+                className="w-full bg-white text-indigo-600 dark:text-indigo-700 font-bold py-2 rounded-lg hover:bg-indigo-50 transition shadow-sm"
+              >
+                Find Services
+              </button>
            </div>
            
            <div className="bg-blue-600 dark:bg-blue-700 rounded-xl p-6 text-white shadow-lg">
@@ -507,6 +794,59 @@ const EmployeePortal: React.FC<EmployeePortalProps> = ({ employees, payrollRuns,
            </div>
         </div>
       )}
+
+      {/* Early Wage Access Modal */}
+      {showEWAModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 backdrop-blur-sm">
+           <div className="bg-white dark:bg-slate-800 rounded-xl p-6 w-full max-w-sm shadow-2xl border border-slate-200 dark:border-slate-700">
+              <div className="flex justify-between items-center mb-6">
+                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">Withdraw Funds</h3>
+                 <button onClick={() => setShowEWAModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+                   <X size={20} />
+                 </button>
+              </div>
+              
+              <div className="mb-6">
+                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Amount to Withdraw (₦)</label>
+                 <div className="relative">
+                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₦</span>
+                   <input 
+                     type="number"
+                     min="1000"
+                     max={remainingBalance}
+                     placeholder="e.g. 10000"
+                     className="w-full pl-8 pr-4 py-3 border dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none text-lg font-medium"
+                     value={ewaAmount}
+                     onChange={(e) => setEwaAmount(e.target.value ? Number(e.target.value) : '')}
+                   />
+                 </div>
+                 <p className="text-xs text-slate-500 mt-2">Available: ₦{formatCurrency(remainingBalance)}</p>
+              </div>
+
+              <div className="flex gap-3">
+                 <button 
+                   onClick={() => setShowEWAModal(false)}
+                   className="flex-1 py-3 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-50 dark:hover:bg-slate-700"
+                 >
+                   Cancel
+                 </button>
+                 <button 
+                   onClick={handleEWAWithdrawal}
+                   disabled={!ewaAmount || Number(ewaAmount) <= 0 || Number(ewaAmount) > remainingBalance}
+                   className="flex-1 py-3 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                 >
+                   Confirm
+                 </button>
+              </div>
+           </div>
+        </div>
+      )}
+      
+      {showServiceLocator && (
+        <ServiceLocator onClose={() => setShowServiceLocator(false)} />
+      )}
+      
+      <AIPayrollAssistant employees={employees} payrollRuns={payrollRuns} role="employee" currentEmployee={currentUser} />
     </div>
   );
 };

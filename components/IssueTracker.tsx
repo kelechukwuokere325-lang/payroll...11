@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PayrollIssue, Employee, AuditLogEntry } from '../types';
 import { MessageSquare, CheckCircle, Clock, Search, Filter, User, AlertCircle, Check } from 'lucide-react';
+import { formatDate } from '../services/payrollUtils';
 
 interface IssueTrackerProps {
   issues: PayrollIssue[];
@@ -42,7 +43,7 @@ const IssueTracker: React.FC<IssueTrackerProps> = ({ issues, setIssues, addAudit
   };
 
   return (
-    <div className="p-6 h-screen overflow-y-auto text-slate-900 dark:text-slate-100 pb-24">
+    <div className="p-6 h-full overflow-y-auto text-slate-900 dark:text-slate-100 pb-24">
       <div className="mb-6 flex justify-between items-end">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
@@ -110,7 +111,7 @@ const IssueTracker: React.FC<IssueTrackerProps> = ({ issues, setIssues, addAudit
                                     {issue.type}
                                 </span>
                                 <span className="text-xs text-slate-400 flex items-center gap-1">
-                                    <Clock size={12} /> {new Date(issue.dateReported).toLocaleDateString()}
+                                    <Clock size={12} /> {formatDate(issue.dateReported)}
                                 </span>
                             </div>
                             {issue.status === 'Open' ? (

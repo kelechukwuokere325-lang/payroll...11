@@ -41,6 +41,20 @@ export const calculatePAYE = (grossMonthly: number, pensionMonthly: number, nhfM
   return totalTax / 12;
 };
 
+export const formatCurrency = (amount: number): string => {
+  return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+export const formatDate = (dateVal: string | number | Date): string => {
+  if (!dateVal) return '';
+  const date = new Date(dateVal);
+  if (isNaN(date.getTime())) return String(dateVal);
+  const month = date.toLocaleString('en-US', { month: 'long' });
+  const day = date.getDate();
+  const year = date.getFullYear();
+  return `${month}/${day}/${year}`;
+};
+
 export const calculatePayrollEntry = (
   employee: Employee, 
   overtime: number = 0, 
@@ -59,12 +73,19 @@ export const calculatePayrollEntry = (
   const pensionEmployer = pensionableEmolument * 0.10;
 
   // 3. Tax
-  const taxPAYE = calculatePAYE(grossIncome, pensionEmployee);
+  let taxPercentage = 5;
+  if (grossIncome > 200000) {
+    taxPercentage = 10;
+  } else if (grossIncome > 100000) {
+    taxPercentage = 8;
+  }
+  const taxPAYE = grossIncome * (taxPercentage / 100);
 
   // 4. Other Deductions
   const loanDeduction = Math.min(loanRepayment, employee.cooperativeLoanBalance); // Cannot deduct more than balance
+  const earlyWageDeduction = employee.earlyWageWithdrawn || 0;
 
-  const totalDeductions = pensionEmployee + taxPAYE + loanDeduction;
+  const totalDeductions = pensionEmployee + taxPAYE + loanDeduction + earlyWageDeduction;
   const netPay = grossIncome - totalDeductions;
 
   return {
@@ -80,8 +101,10 @@ export const calculatePayrollEntry = (
     pensionEmployee,
     pensionEmployer,
     taxPAYE,
+    taxPercentage,
     loanDeduction,
     otherDeductions: 0,
+    earlyWageDeduction,
     totalDeductions,
     netPay,
     isBiometricVerified: employee.faceVerified

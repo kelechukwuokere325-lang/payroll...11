@@ -14,6 +14,8 @@ export interface Employee {
   phoneNumber: string; // NEW: For WhatsApp Alerts
   designation: string;
   department: string;
+  bankName?: string;
+  bankAccount?: string;
   basicSalary: number; // Annual or Monthly? Let's assume Monthly Basic for simplicity in this demo model
   housingAllowance: number;
   transportAllowance: number;
@@ -25,6 +27,12 @@ export interface Employee {
   cooperativeLoanBalance: number;
   faceVerified: boolean; // NEW: Biometric status
   biometricImage?: string; // NEW: Stored face data (mock)
+  profilePicture?: string; // NEW: Employee avatar
+  earlyWageWithdrawn?: number; // NEW: Early wage access amount
+  ewaHistory?: { amount: number; date: string; status?: string }[]; // NEW: Withdrawal history
+  ewaRequests?: { id: string; amount: number; date: string; status: 'Pending' | 'Approved' | 'Rejected' }[]; // NEW: EWA Requests
+  attendanceRecords?: { date: string; checkIn: string; checkOut?: string }[]; // NEW: Attendance tracking
+  commissions?: { amount: number; description: string; date: string }[]; // NEW: Employee commissions
 }
 
 export interface PayrollEntry {
@@ -42,8 +50,10 @@ export interface PayrollEntry {
   pensionEmployee: number; // 8%
   pensionEmployer: number; // 10%
   taxPAYE: number;
+  taxPercentage?: number; // percentage applied (5, 8, or 10)
   loanDeduction: number;
   otherDeductions: number;
+  earlyWageDeduction: number;
   
   totalDeductions: number;
   netPay: number;
@@ -66,8 +76,14 @@ export interface AuditLogEntry {
   timestamp: string;
   action: string;
   user: string;
+  role: string;
   details: string;
-  category: 'Payroll' | 'Employee' | 'Compliance' | 'System';
+  category: 'Payroll' | 'Employee' | 'Compliance' | 'System' | 'Security';
+  module: string;
+  affectedRecord?: string;
+  ipAddress: string;
+  device: string;
+  status: 'Success' | 'Warning' | 'Critical';
 }
 
 export interface PayrollForecast {
@@ -121,6 +137,21 @@ export interface PerformanceReview {
   };
   finalScore?: number;
   dateCompleted?: string;
+}
+
+export interface BillingConfig {
+  feePercentage: number;
+  freeDailyTransactions: number;
+}
+
+export interface BillingTransaction {
+  id: string;
+  date: string;
+  type: string;
+  description: string;
+  amount: number;
+  feeApplied: number;
+  isFree?: boolean;
 }
 
 export interface PayrollIssue {

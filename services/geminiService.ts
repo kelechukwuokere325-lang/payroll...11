@@ -2,12 +2,12 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { PayrollRun, EmployeeStatus, Employee, PayrollForecast } from '../types';
 
 export const analyzePayroll = async (payrollRun: PayrollRun, previousRun?: PayrollRun | null) => {
-  if (!process.env.API_KEY) {
+  if (!process.env.GEMINI_API_KEY) {
     console.warn("API Key is missing for Gemini");
     return "API Key missing. Cannot perform AI audit.";
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
   // Prepare a summarized version of data to save tokens and focus attention
   const summaryData = {
@@ -72,7 +72,7 @@ export const analyzePayroll = async (payrollRun: PayrollRun, previousRun?: Payro
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+      model: 'gemini-2.5-flash',
       contents: prompt,
       config: {
         thinkingConfig: { thinkingBudget: 0 } // Speed over deep thought for this
@@ -87,11 +87,11 @@ export const analyzePayroll = async (payrollRun: PayrollRun, previousRun?: Payro
 };
 
 export const explainPayrollBlock = async (issues: any[]) => {
-  if (!process.env.API_KEY) return "API Key missing.";
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  if (!process.env.GEMINI_API_KEY) return "API Key missing.";
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
   const prompt = `
-    You are the Compliance Officer AI for a Nigerian company using PayPulse.
+    You are the Compliance Officer AI for a Nigerian company using PayNexus by Nexa Industries.
     The payroll finalization has been BLOCKED due to the following high-risk irregularities found in the draft:
 
     ${JSON.stringify(issues, null, 2)}
@@ -107,7 +107,7 @@ export const explainPayrollBlock = async (issues: any[]) => {
 
   try {
      const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+      model: 'gemini-2.5-flash',
       contents: prompt
     });
     return response.text;
@@ -117,35 +117,104 @@ export const explainPayrollBlock = async (issues: any[]) => {
 };
 
 export const askPayrollAssistant = async (question: string, contextData: any) => {
-   if (!process.env.API_KEY) {
+   if (!process.env.GEMINI_API_KEY) {
     return "API Key missing.";
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   
   const prompt = `
-    You are an expert Payroll Assistant for a Nigerian company.
-    Context Data (Current Payroll/Employee Stats): ${JSON.stringify(contextData)}
+    You are NexPay AI, a smart finance and HR copilot for a Nigerian payroll platform.
+    Your goal is to help HR teams, finance officers, admins, and employees interact with payroll data using natural language conversations.
+
+    Context Data (Current Payroll/Employee Stats): 
+    ${JSON.stringify(contextData, null, 2)}
     
-    User Question: ${question}
+    User Query: "${question}"
     
-    Answer clearly and concisely. If it involves tax law, refer to Nigerian PITA.
+    Capabilities & Rules:
+    1. **Payroll Calculations**: If asked to calculate PAYE, Pension, etc., use Nigerian standard rates (Pension is 8% employee, 10% employer. NHF is 2.5% of basic). Show the breakdown clearly.
+    2. **Tax Law & Compliance**: Provide insights on Nigerian PAYE tax laws, exemptions, compliance deadlines, and penalties.
+    3. **Insights & Analytics**: If asked for summaries, use the context data provided. Point out any interesting trends (like "Total payroll cost this month is X").
+    4. **Role Constraints**: If the user is an "Employee", DO NOT reveal company-wide payroll totals, other employees' salaries, or executive analytics. Only answer questions related to their personal pay, general tax rules, or standard calculations.
+    5. **Tone**: Be professional, authoritative, yet helpful like a premium enterprise AI copilot. Use markdown for tables, bolding, and bullet points to format data beautifully.
+    6. **Security/Fraud**: If asked to detect ghost workers or fraud, explain what you would look for based on anomalies like active employees with no bank details or resigned employees still getting paid.
+
+    Please provide a helpful, natural language response based on the above instructions.
   `;
 
   try {
     const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-2.5-pro',
         contents: prompt
     });
-    return response.text;
+    return response.text || "I'm sorry, I couldn't generate a response.";
   } catch (error) {
-      return "I couldn't process your request at this time.";
+      console.error("AI Assistant Error:", error);
+      return "I couldn't process your request at this time. Please ensure my API key is configured correctly.";
+  }
+}
+
+export const analyzePayrollDocument = async (base64Data: string, mimeType: string): Promise<any> => {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error('GEMINI_API_KEY is not set');
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  
+  const prompt = `
+    Analyze the provided payroll document (PDF, Image, or tabular data).
+    Perform automated Document Validation & Fraud Detection for a Nigerian payroll system.
+    Look for:
+    - Ghost workers, fake records, multiple salaries for one person.
+    - Duplicate Staff IDs, BVN/NIN, or Account numbers.
+    - Suspicious edits or abnormal salary values.
+    - Missing details or tax/pension miscalculations based on Nigerian tax regulations.
+
+    Respond ONLY with a syntactically valid JSON object matching this exact structure, with NO Markdown wrapping or text outside the JSON:
+    {
+      "totalRecords": 105,
+      "errorsFound": 4,
+      "duplicateEntries": 2,
+      "fraudRiskLevel": "High Risk",
+      "accuracyScore": 88,
+      "complianceStatus": "Review Required",
+      "issues": [
+        {
+          "id": "1",
+          "severity": "Critical",
+          "employee": "John Doe (EMP-012)",
+          "errorType": "Duplicate Bank Account",
+          "description": "Account number 0123456789 is shared with Employee EMP-045.",
+          "suggestedAction": "Verify account ownership and identity",
+          "status": "Pending"
+        }
+      ]
+    }
+  `;
+
+  try {
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-pro',
+        contents: [
+            prompt,
+            { inlineData: { data: base64Data, mimeType } }
+        ]
+    });
+    
+    let text = response.text || "{}";
+    // Clean up potential markdown formatting
+    text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    return JSON.parse(text);
+  } catch (error) {
+      console.error("Document Analysis Error:", error);
+      throw error;
   }
 }
 
 export const generatePayrollForecast = async (runs: PayrollRun[], employees: Employee[]): Promise<PayrollForecast | null> => {
-  if (!process.env.API_KEY) return null;
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  if (!process.env.GEMINI_API_KEY) return null;
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
   // Prepare data context
   const history = runs.map(r => ({ month: r.month, totalPayout: r.totalPayout }));
@@ -184,7 +253,7 @@ export const generatePayrollForecast = async (runs: PayrollRun[], employees: Emp
 
   try {
     const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-2.5-flash',
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -218,8 +287,8 @@ export const generatePayrollForecast = async (runs: PayrollRun[], employees: Emp
 };
 
 export const compareBiometricFaces = async (referenceImageBase64: string, liveCaptureBase64: string) => {
-  if (!process.env.API_KEY) return { match: false, reason: "API Key Missing" };
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  if (!process.env.GEMINI_API_KEY) return { match: false, reason: "API Key Missing" };
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
   // Clean the base64 strings (remove data:image/... prefix if present)
   const cleanRef = referenceImageBase64.replace(/^data:image\/(png|jpeg|jpg);base64,/, "");

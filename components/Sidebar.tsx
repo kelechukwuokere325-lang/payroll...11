@@ -1,79 +1,136 @@
-import React from 'react';
-import { LayoutDashboard, Users, Calculator, FileText, Bot, UserCircle, ClipboardList, TrendingUp, Moon, Sun, MessageSquare, Target } from 'lucide-react';
+import React, { useState } from 'react';
+import { 
+  LayoutDashboard, Users, Calculator, FileText, Settings, 
+  Banknote, CreditCard, ChevronDown, ChevronRight, 
+  BookOpen, Briefcase, FileSignature, Receipt,
+  Landmark, Wallet, LogOut, Home, X, Moon, Sun, Shield, Clock, Award, Send
+} from 'lucide-react';
 
 interface SidebarProps {
   currentView: string;
   setCurrentView: (view: string) => void;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
-  openIssueCount?: number;
+  onExit?: () => void;
+  isSidebarOpen?: boolean;
+  setIsSidebarOpen?: (open: boolean) => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, setCurrentView, isDarkMode, toggleDarkMode, openIssueCount = 0 }) => {
-  const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { id: 'employees', label: 'Employees', icon: <Users size={20} /> },
-    { id: 'performance', label: 'Performance', icon: <Target size={20} /> },
-    { id: 'payroll', label: 'Run Payroll', icon: <Calculator size={20} /> },
-    { id: 'forecasting', label: 'Cost Forecasting', icon: <TrendingUp size={20} /> },
-    { id: 'reports', label: 'Compliance & Reports', icon: <FileText size={20} /> },
-    { id: 'audit-logs', label: 'Audit Logs', icon: <ClipboardList size={20} /> },
-    { id: 'audit', label: 'AI Auditor', icon: <Bot size={20} /> },
-    { id: 'help-desk', label: 'Help Desk', icon: <MessageSquare size={20} />, badge: openIssueCount },
-    { id: 'portal', label: 'Employee Portal', icon: <UserCircle size={20} /> },
-  ];
+const Sidebar: React.FC<SidebarProps> = ({ 
+  currentView, setCurrentView, isDarkMode, toggleDarkMode, 
+  onExit, isSidebarOpen = false, setIsSidebarOpen 
+}) => {
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
+    'banking': false,
+    'sales': false,
+    'accounts': false,
+  });
+
+  const toggleMenu = (key: string) => {
+    setExpandedMenus(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const navItemClass = (isActive: boolean, isSubItem = false) => `
+    w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors duration-200
+    ${isActive 
+      ? 'bg-[#0b9c73] text-white shadow-md' 
+      : 'text-slate-400 hover:bg-slate-800 dark:hover:bg-slate-900 hover:text-slate-100'}
+    ${isSubItem ? 'pl-11 pr-3 py-2 text-sm' : ''}
+  `;
 
   return (
-    <div className="w-64 bg-slate-900 dark:bg-black text-white min-h-screen flex flex-col fixed left-0 top-0 z-10 border-r border-slate-800">
-      <div className="p-6 border-b border-slate-800">
-        <h1 className="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-teal-500 bg-clip-text text-transparent">
-          PayPulse
-        </h1>
-        <p className="text-xs text-slate-400 mt-1">Efficient Payroll for SMEs</p>
+    <div className={`w-64 bg-slate-900 dark:bg-black text-white h-screen overflow-y-auto flex flex-col fixed left-0 top-0 z-30 border-r border-slate-800 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      <div className="p-5 border-b border-slate-800 flex justify-between items-center shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-gradient-to-br from-[#0b9c73] to-teal-600 rounded-lg flex items-center justify-center shadow-lg">
+            <span className="font-extrabold text-white">PN</span>
+          </div>
+          <div className="flex flex-col">
+            <h1 className="text-xl font-bold text-white tracking-tight leading-tight">PayNexus</h1>
+            <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Business</span>
+          </div>
+        </div>
+        {setIsSidebarOpen && (
+          <button className="lg:hidden text-slate-400 hover:text-white" onClick={() => setIsSidebarOpen(false)}>
+            <X size={20} />
+          </button>
+        )}
       </div>
       
-      <nav className="flex-1 p-4 space-y-2">
-        {menuItems.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setCurrentView(item.id)}
-            className={`w-full flex items-center justify-between px-4 py-3 rounded-lg transition-colors duration-200 ${
-              currentView === item.id
-                ? 'bg-emerald-600 text-white shadow-lg'
-                : 'text-slate-300 hover:bg-slate-800 dark:hover:bg-slate-900 hover:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-                {item.icon}
-                <span className="font-medium">{item.label}</span>
-            </div>
-            {item.badge ? (
-                <span className="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                    {item.badge}
-                </span>
-            ) : null}
+      <div className="flex-1 overflow-y-auto py-4">
+        <nav className="px-3 space-y-1">
+          <button onClick={() => setCurrentView('dashboard')} className={navItemClass(currentView === 'dashboard')}>
+            <div className="flex items-center gap-3"><LayoutDashboard size={18} /><span className="font-medium text-sm">Dashboard</span></div>
           </button>
-        ))}
-      </nav>
 
-      <div className="p-4 border-t border-slate-800 space-y-4">
+
+
+          <button onClick={() => setCurrentView('payroll')} className={navItemClass(currentView === 'payroll')}>
+            <div className="flex items-center gap-3"><Banknote size={18} /><span className="font-medium text-sm">Payroll</span></div>
+          </button>
+
+
+
+          <button onClick={() => setCurrentView('reports')} className={navItemClass(currentView === 'reports')}>
+            <div className="flex items-center gap-3"><FileText size={18} /><span className="font-medium text-sm">Reports</span></div>
+          </button>
+
+          <button onClick={() => setCurrentView('balancesheet')} className={navItemClass(currentView === 'balancesheet')}>
+            <div className="flex items-center gap-3"><Landmark size={18} /><span className="font-medium text-sm">Balance Sheet</span></div>
+          </button>
+          
+          <button onClick={() => setCurrentView('payments')} className={navItemClass(currentView === 'payments')}>
+            <div className="flex items-center gap-3"><Send size={18} /><span className="font-medium text-sm">Payments</span></div>
+          </button>
+
+          <button onClick={() => setCurrentView('document-validator')} className={navItemClass(currentView === 'document-validator')}>
+            <div className="flex items-center gap-3"><Shield size={18} /><span className="font-medium text-sm">Doc AI & Fraud</span></div>
+          </button>
+
+          <button onClick={() => setCurrentView('employees')} className={navItemClass(currentView === 'employees')}>
+            <div className="flex items-center gap-3"><Users size={18} /><span className="font-medium text-sm">Users / Employees</span></div>
+          </button>
+
+          <button onClick={() => setCurrentView('portal')} className={navItemClass(currentView === 'portal')}>
+            <div className="flex items-center gap-3"><Home size={18} /><span className="font-medium text-sm">Employee Portal</span></div>
+          </button>
+
+          <button onClick={() => setCurrentView('attendance')} className={navItemClass(currentView === 'attendance')}>
+            <div className="flex items-center gap-3"><Clock size={18} /><span className="font-medium text-sm">Attendance</span></div>
+          </button>
+
+          <button onClick={() => setCurrentView('performance')} className={navItemClass(currentView === 'performance')}>
+            <div className="flex items-center gap-3"><Award size={18} /><span className="font-medium text-sm">Performance</span></div>
+          </button>
+          
+          <button onClick={() => setCurrentView('audit-logs')} className={navItemClass(currentView === 'audit-logs')}>
+            <div className="flex items-center gap-3"><Shield size={18} /><span className="font-medium text-sm">Audit Trail</span></div>
+          </button>
+
+          <button onClick={() => setCurrentView('settings')} className={navItemClass(currentView === 'settings')}>
+            <div className="flex items-center gap-3"><Settings size={18} /><span className="font-medium text-sm">Settings</span></div>
+          </button>
+        </nav>
+      </div>
+
+      <div className="p-4 border-t border-slate-800 space-y-3 mt-auto shrink-0">
         <button
             onClick={toggleDarkMode}
             className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
         >
-            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
             <span className="text-sm font-medium">{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
         </button>
 
-        <div className="flex items-center gap-3 pt-2">
-          <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-sm font-bold text-white">
-            MA
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-white">Mr. Adebayo</p>
-            <p className="text-xs text-slate-400">HR Manager</p>
-          </div>
-        </div>
+        {onExit && (
+          <button
+            onClick={onExit}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors"
+          >
+            <LogOut size={16} />
+            <span className="text-sm font-medium">Logout</span>
+          </button>
+        )}
       </div>
     </div>
   );

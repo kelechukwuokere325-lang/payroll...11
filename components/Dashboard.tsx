@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { PayrollRun, Employee, EmployeeStatus, ComplianceTask } from '../types';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { Users, TrendingUp, AlertTriangle, Briefcase, Calendar, Clock, CheckCircle, BellRing } from 'lucide-react';
+import { formatCurrency, formatDate } from '../services/payrollUtils';
+import { Users, TrendingUp, AlertTriangle, Briefcase, Calendar, Clock, CheckCircle, BellRing, MapPin } from 'lucide-react';
+import { ServiceLocator } from './ServiceLocator';
 
 interface DashboardProps {
   employees: Employee[];
@@ -9,6 +11,8 @@ interface DashboardProps {
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
+  const [showServiceLocator, setShowServiceLocator] = useState(false);
+
   // Stats
   const activeEmployees = employees.filter(e => e.status === EmployeeStatus.ACTIVE).length;
   const resignedEmployees = employees.filter(e => e.status === EmployeeStatus.RESIGNED).length;
@@ -27,12 +31,12 @@ const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
     payout: run.totalPayout,
     tax: run.totalTax
   })) : [
-    { name: '2025-08', payout: 4200000, tax: 600000 },
-    { name: '2025-09', payout: 4350000, tax: 620000 },
-    { name: '2025-10', payout: 4300000, tax: 610000 },
-    { name: '2025-11', payout: 4500000, tax: 650000 },
-    { name: '2025-12', payout: 4450000, tax: 640000 },
-    { name: '2026-01', payout: 4500000, tax: 650000 },
+    { name: '2025-12', payout: 4200000, tax: 600000 },
+    { name: '2026-01', payout: 4350000, tax: 620000 },
+    { name: '2026-02', payout: 4300000, tax: 610000 },
+    { name: '2026-03', payout: 4500000, tax: 650000 },
+    { name: '2026-04', payout: 4450000, tax: 640000 },
+    { name: '2026-05', payout: 4500000, tax: 650000 },
   ];
   
   const pfaData = [
@@ -47,9 +51,9 @@ const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
 
   useEffect(() => {
     // Generate dates for 2026 manually
-    const payeDate = '2026-02-10';
-    const pensionDate = '2026-02-15';
-    const nhfDate = '2026-02-15';
+    const payeDate = '2026-06-10';
+    const pensionDate = '2026-06-15';
+    const nhfDate = '2026-06-15';
 
     setComplianceTasks([
       {
@@ -83,13 +87,19 @@ const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
   }, []);
 
   return (
-    <div className="p-6 overflow-y-auto h-screen pb-24 text-slate-900 dark:text-slate-100">
+    <div className="p-6 overflow-y-auto h-full pb-24 text-slate-900 dark:text-slate-100">
       <div className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Dashboard</h2>
           <p className="text-slate-500 dark:text-slate-400">Overview of your HR and Payroll operations for 2026.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
+            <button
+                onClick={() => setShowServiceLocator(true)}
+                className="flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-4 py-2 rounded-lg font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+            >
+                <MapPin size={18} /> Service Locator
+            </button>
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">February 5, 2026</span>
         </div>
       </div>
@@ -129,7 +139,7 @@ const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
                     <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">{task.authority}</p>
                     
                     <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 border-t dark:border-slate-700 pt-3">
-                        <Calendar size={14} /> Due: {task.dueDate}
+                        <Calendar size={14} /> Due: {formatDate(task.dueDate)}
                     </div>
                 </div>
             ))}
@@ -171,7 +181,7 @@ const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
             <div className="bg-purple-50 dark:bg-purple-900/50 p-2 rounded-full text-purple-600 dark:text-purple-300"><Briefcase size={20} /></div>
           </div>
           <p className="text-3xl font-bold text-slate-800 dark:text-white">
-            ₦{lastRun ? (lastRun.totalPension + lastRun.totalTax).toLocaleString() : '0'}
+            ₦{lastRun ? formatCurrency(lastRun.totalPension + lastRun.totalTax) : '0'}
           </p>
           <p className="text-xs text-slate-400 mt-1">Tax + Pension</p>
         </div>
@@ -188,7 +198,7 @@ const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#94a3b8'}} />
                 <YAxis axisLine={false} tickLine={false} tickFormatter={(val) => `₦${val/1000000}M`} tick={{fill: '#94a3b8'}} />
                 <Tooltip 
-                  formatter={(value: number) => `₦${value.toLocaleString()}`}
+                  formatter={(value: number) => `₦${formatCurrency(value)}`}
                   contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#f8fafc' }}
                 />
                 <Bar dataKey="payout" fill="#059669" radius={[4, 4, 0, 0]} name="Net Payout" />
@@ -231,6 +241,10 @@ const Dashboard: React.FC<DashboardProps> = ({ employees, payrollRuns }) => {
           </div>
         </div>
       </div>
+      
+      {showServiceLocator && (
+        <ServiceLocator onClose={() => setShowServiceLocator(false)} />
+      )}
     </div>
   );
 };

@@ -47,7 +47,7 @@ const GeminiAudit: React.FC<GeminiAuditProps> = ({ payrollRuns }) => {
   };
 
   return (
-    <div className="p-6 h-screen overflow-y-auto text-slate-900 dark:text-slate-100">
+    <div className="p-6 h-full overflow-y-auto text-slate-900 dark:text-slate-100">
       <div className="mb-6">
         <h2 className="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
           <Bot className="text-purple-600 dark:text-purple-400" /> AI Compliance & Anomaly Auditor
@@ -93,7 +93,9 @@ const GeminiAudit: React.FC<GeminiAuditProps> = ({ payrollRuns }) => {
                 <div className="flex items-center gap-2 mb-2 text-purple-700 dark:text-purple-300 font-semibold border-b border-slate-200 dark:border-slate-600 pb-2">
                   <Bot size={16} /> Analysis Report
                 </div>
-                <ReactMarkdown className="dark:text-slate-200">{auditResult}</ReactMarkdown>
+                <div className="dark:text-slate-200">
+                  <ReactMarkdown>{auditResult}</ReactMarkdown>
+                </div>
               </div>
             )}
             {!auditResult && !loading && (

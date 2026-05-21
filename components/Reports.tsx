@@ -2,6 +2,7 @@ import React from 'react';
 import { PayrollRun, Employee, PayrollEntry } from '../types';
 import { FileText, Download, MessageCircle } from 'lucide-react';
 import { exportToCSV, exportToPDF, generatePayslipPDF } from '../services/exportUtils';
+import { formatCurrency } from '../services/payrollUtils';
 
 interface ReportsProps {
   payrollRuns: PayrollRun[];
@@ -19,7 +20,7 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
     // Assuming phoneNumber in data is like +234..., wa.me expects 234...
     const cleanNumber = employee.phoneNumber.replace(/[^\d]/g, '');
     
-    const message = `Hello ${employee.firstName}, your payslip for ${lastRun.month} is ready. \n\nNet Pay: ₦${entry.netPay.toLocaleString()}\n\nPlease login to the employee portal to download the full PDF.`;
+    const message = `Hello ${employee.firstName}, your payslip for ${lastRun.month} is ready. \n\nNet Pay: ₦${formatCurrency(entry.netPay)}\n\nPlease login to the employee portal to download your full payslip.`;
     
     const url = `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
@@ -58,9 +59,9 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
          'Name': e.employeeName,
          'PFA': emp?.pfa || 'N/A',
          'RSA': emp?.rsaNumber || 'N/A',
-         'Employee': e.pensionEmployee.toLocaleString(),
-         'Employer': e.pensionEmployer.toLocaleString(),
-         'Total': (e.pensionEmployee + e.pensionEmployer).toLocaleString()
+         'Employee': formatCurrency(e.pensionEmployee),
+         'Employer': formatCurrency(e.pensionEmployer),
+         'Total': formatCurrency(e.pensionEmployee + e.pensionEmployer)
        };
      });
      
@@ -79,7 +80,7 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
          'Account Name': e.employeeName,
          'Bank Code': '058', // Mock GTBank Code
          'Account Number': '0123456789', // Mock
-         'Amount': e.netPay.toLocaleString(),
+         'Amount': formatCurrency(e.netPay),
          'Narration': `Salary ${lastRun.month}`
       }));
       
@@ -117,7 +118,7 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
             <div className="flex justify-between items-end mb-4">
                <div>
                   <p className="text-xs font-semibold text-slate-400 uppercase">Amount Due</p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">₦{lastRun.totalTax.toLocaleString()}</p>
+                  <p className="text-xl font-bold text-slate-900 dark:text-white">₦{formatCurrency(lastRun.totalTax)}</p>
                </div>
             </div>
             <div className="flex gap-2">
@@ -148,7 +149,7 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
              <div className="flex justify-between items-end mb-4">
                <div>
                   <p className="text-xs font-semibold text-slate-400 uppercase">Total Contribution</p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">₦{lastRun.totalPension.toLocaleString()}</p>
+                  <p className="text-xl font-bold text-slate-900 dark:text-white">₦{formatCurrency(lastRun.totalPension)}</p>
                </div>
             </div>
              <div className="flex gap-2">
@@ -179,7 +180,7 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
              <div className="flex justify-between items-end mb-4">
                <div>
                   <p className="text-xs font-semibold text-slate-400 uppercase">Total Payout</p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">₦{lastRun.totalPayout.toLocaleString()}</p>
+                  <p className="text-xl font-bold text-slate-900 dark:text-white">₦{formatCurrency(lastRun.totalPayout)}</p>
                </div>
             </div>
              <div className="flex gap-2">
@@ -210,7 +211,7 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
               <div key={entry.employeeId} className="px-6 py-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/50">
                 <div>
                    <p className="font-medium text-slate-900 dark:text-white">{entry.employeeName}</p>
-                   <p className="text-xs text-slate-500 dark:text-slate-400">NET: ₦{entry.netPay.toLocaleString()}</p>
+                   <p className="text-xs text-slate-500 dark:text-slate-400">NET: ₦{formatCurrency(entry.netPay)}</p>
                 </div>
                 <div className="flex gap-2">
                     <button 
@@ -223,7 +224,7 @@ const Reports: React.FC<ReportsProps> = ({ payrollRuns, employees }) => {
                     <button 
                       onClick={() => downloadPayslip(entry)}
                       className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 p-2 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition"
-                      title="Download Payslip PDF"
+                      title="Download payslip"
                     >
                       <Download size={18} />
                     </button>
